@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Three-Body Simulation</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050505; color: #fff; font-family: 'Segoe UI', sans-serif; }
+        canvas { display: block; cursor: grab; }
+        canvas:active { cursor: grabbing; }
+
+        /* UI Panel Styling */
+        #ui-layer {
+            position: absolute; top: 10px; left: 10px;
+            background: rgba(20, 20, 30, 0.9); 
+            padding: 15px; border-radius: 8px; 
+            border: 1px solid #444;
+            max-width: 320px;
+            max-height: 90vh;
+            overflow-y: auto;
+            backdrop-filter: blur(5px);
+            scrollbar-width: thin;
+            scrollbar-color: #555 #222;
+        }
+
+        #ui-layer * { pointer-events: auto; }
+        
+        h3 { margin: 0 0 10px 0; font-size: 1.1rem; color: #eee; border-bottom: 1px solid #444; padding-bottom: 5px;}
+        
+        .control-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.8rem; color: #aaa; margin-bottom: 4px; }
+        
+        button {
+            width: 100%; padding: 10px; margin-top: 5px;
+            background: #2a5a8a; color: #fff; border: 1px solid #4a8aca;
+            border-radius: 4px; cursor: pointer; font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover { background: #3a6a9a; }
+        button.secondary { background: #444; border-color: #666; font-weight: normal; }
+        button.secondary:hover { background: #555; }
+        
+        button.reset-cam { background: #333; border: 1px dashed #555; color: #aaa; margin-top: 15px; }
+        button.reset-cam:hover { background: #444; color: #fff; }
+
+        input[type="range"] { width: 100%; cursor: pointer; }
+
+        /* Body Configuration Styles */
+        details {
+            background: rgba(255,255,255,0.05);
+            margin-bottom: 5px; border-radius: 4px;
+            border: 1px solid #333;
+        }
+        summary {
+            padding: 8px; cursor: pointer; font-size: 0.9rem; font-weight: bold;
+            list-style: none; outline: none;
+        }
+        summary::-webkit-details-marker { display: none; }
+        summary:hover { background: rgba(255,255,255,0.1); }
+        
+        .body-inputs { padding: 10px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+        .input-wrap { display: flex; flex-direction: column; }
+        .input-wrap span { font-size: 0.7rem; color: #888; text-align: center; margin-bottom: 2px; }
+        
+        input[type="number"] {
+            width: 100%; background: #111; border: 1px solid #444; 
+            color: #ddd; padding: 4px; font-size: 0.8rem; border-radius: 3px;
+            text-align: center;
+        }
+        
+        .full-width { grid-column: span 3; }
+
+        .hint { font-size: 0.75rem; color: #888; margin-top: 10px; border-top: 1px solid #444; padding-top: 5px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+<div id="ui-layer">
+    <h3>3-Body Problem</h3>
+    
+    <div class="control-group">
+        <label for="speedSlider">Simulation Speed</label>
+        <input id="speedSlider" type="range" min="0" max="100" value="50">
+    </div>
+
+    <details>
+        <summary style="color: #ff5050;">Body 1 (Red) ▾</summary>
+        <div class="body-inputs">
+            <div class="input-wrap full-width">
+                <span>Mass</span> <input type="number" id="m1" value="10">
+            </div>
+            <div class="input-wrap"><span>Pos X</span><input type="number" id="p1x"></div>
+            <div class="input-wrap"><span>Pos Y</span><input type="number" id="p1y"></div>
+            <div class="input-wrap"><span>Pos Z</span><input type="number" id="p1z" value="0"></div>
+            
+            <div class="input-wrap"><span>Vel X</span><input type="number" id="v1x"></div>
+            <div class="input-wrap"><span>Vel Y</span><input type="number" id="v1y"></div>
+            <div class="input-wrap"><span>Vel Z</span><input type="number" id="v1z" value="0"></div>
+        </div>
+    </details>
+
+    <details>
+        <summary style="color: #50c8ff;">Body 2 (Blue) ▾</summary>
+        <div class="body-inputs">
+            <div class="input-wrap full-width">
+                <span>Mass</span> <input type="number" id="m2" value="10">
+            </div>
+            <div class="input-wrap"><span>Pos X</span><input type="number" id="p2x"></div>
+            <div class="input-wrap"><span>Pos Y</span><input type="number" id="p2y"></div>
+            <div class="input-wrap"><span>Pos Z</span><input type="number" id="p2z" value="0"></div>
+            
+            <div class="input-wrap"><span>Vel X</span><input type="number" id="v2x"></div>
+            <div class="input-wrap"><span>Vel Y</span><input type="number" id="v2y"></div>
+            <div class="input-wrap"><span>Vel Z</span><input type="number" id="v2z" value="0"></div>
+        </div>
+    </details>
+
+    <details>
+        <summary style="color: #64ff64;">Body 3 (Green) ▾</summary>
+        <div class="body-inputs">
+            <div class="input-wrap full-width">
+                <span>Mass</span> <input type="number" id="m3" value="10">
+            </div>
+            <div class="input-wrap"><span>Pos X</span><input type="number" id="p3x"></div>
+            <div class="input-wrap"><span>Pos Y</span><input type="number" id="p3y"></div>
+            <div class="input-wrap"><span>Pos Z</span><input type="number" id="p3z" value="0"></div>
+            
+            <div class="input-wrap"><span>Vel X</span><input type="number" id="v3x"></div>
+            <div class="input-wrap"><span>Vel Y</span><input type="number" id="v3y"></div>
+            <div class="input-wrap"><span>Vel Z</span><input type="number" id="v3z" value="0"></div>
+        </div>
+    </details>
+
+    <div style="margin-top: 15px;">
+        <button onclick="applySettings()">Restart with Preset</button>
+        <button class="secondary" onclick="setRandomChaos();resetCamera()">Random Chaos</button>
+        <button class="reset-cam" onclick="resetCamera()">⟲ Reset Camera</button>
+    </div>
+
+    <div class="control-group" style="margin-top:10px;">
+        <label>
+            <input type="checkbox" id="trailToggle" checked> Show Trails
+        </label>
+    </div>
+
+    <div class="hint">
+        • <strong>Drag</strong> to move camera<br>
+        • <strong>Shift + Drag</strong> to rotate camera<br>
+        • <strong>Scroll</strong> to zoom
+    </div>
+</div>
+
+<canvas id="simCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Configuration & State 
+    let width, height, cx, cy;
+    let bodies = [];
+    let stars = [];
+    const G = 1.0; 
+    let simSpeed = 1.0;
+    const trailLength = 300;
+    
+    // Camera State
+    let camLat = 0;   
+    let camLon = 0;   
+    let camZoom = 500; 
+    let panX = 0; // Camera Pan X offset
+    let panY = 0; // Camera Pan Y offset
+
+    // UI References
+    const speedSlider = document.getElementById('speedSlider');
+    const trailToggle = document.getElementById('trailToggle');
+
+    speedSlider.addEventListener('input', (e) => {
+        simSpeed = (e.target.value / 4); 
+    });
+
+    function resetCamera() {
+        camLat = 0;
+        camLon = 0;
+        camZoom = 500;
+        panX = 0;
+        panY = 0;
+    }
+
+    // Helper to populate inputs
+    function setInputValue(id, val) {
+        document.getElementById(id).value = parseFloat(val).toFixed(6); 
+    }
+    function getInputValue(id) {
+        return parseFloat(document.getElementById(id).value) || 0;
+    }
+
+    // 3D Projection Logic
+    function project(x, y, z) {
+        // 1. Rotate around Y axis (Longitude)
+        let x1 = x * Math.cos(camLon) - z * Math.sin(camLon);
+        let z1 = x * Math.sin(camLon) + z * Math.cos(camLon);
+        
+        // 2. Rotate around X axis (Latitude)
+        let y2 = y * Math.cos(camLat) - z1 * Math.sin(camLat);
+        let z2 = y * Math.sin(camLat) + z1 * Math.cos(camLat);
+        
+        // 3. Perspective Scale
+        const fov = 1000;
+        const scale = fov / (fov + z2 + camZoom);
+        
+        // 4. Screen Space Transform + Panning
+        return {
+            x: cx + panX + x1 * scale,
+            y: cy + panY + y2 * scale,
+            scale: scale,
+            zDepth: z2
+        };
+    }
+
+    class Star {
+        constructor() {
+            this.x = (Math.random() - 0.5) * 2000;
+            this.y = (Math.random() - 0.5) * 2000;
+            this.z = (Math.random() - 0.5) * 2000;
+            this.size = Math.random() * 1.5;
+            this.alpha = 0.2 + Math.random() * 0.5;
+        }
+        draw() {
+            const p = project(this.x, this.y, this.z);
+            if (p.scale > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, this.size * p.scale, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+    }
+
+    class Body {
+        constructor(x, y, z, vx, vy, vz, mass, color) {
+            this.x = x; this.y = y; this.z = z;
+            this.vx = vx; this.vy = vy; this.vz = vz;
+            this.ax = 0; this.ay = 0; this.az = 0;
+            this.mass = mass;
+            this.color = color;
+            this.history = [];
+        }
+
+        updateHistory() {
+            if (!trailToggle.checked) {
+                this.history = [];
+                return;
+            }
+            this.history.push({x: this.x, y: this.y, z: this.z});
+            if (this.history.length > trailLength) this.history.shift();
+        }
+
+        draw() {
+            // Draw Trail
+            if (this.history.length > 1 && trailToggle.checked) {
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                for (let i = 0; i < this.history.length - 1; i++) {
+                    const p1 = project(this.history[i].x, this.history[i].y, this.history[i].z);
+                    const p2 = project(this.history[i+1].x, this.history[i+1].y, this.history[i+1].z);
+                    
+                    if (p1.scale <= 0 || p2.scale <= 0) continue; 
+
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    
+                    const alpha = i / this.history.length;
+                    ctx.strokeStyle = this.color.replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+                    ctx.lineWidth = 1 + (2 * p1.scale);
+                    ctx.stroke();
+                }
+            }
+
+            // Draw Body
+            const p = project(this.x, this.y, this.z);
+            if (p.scale > 0) {
+                const radius = Math.max(2, Math.sqrt(this.mass) * 2 * p.scale);
+                
+                // Glow
+                const grad = ctx.createRadialGradient(p.x, p.y, radius * 0.2, p.x, p.y, radius * 3);
+                grad.addColorStop(0, this.color);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, radius * 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Solid Core
+                ctx.fillStyle = "#fff";
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, radius * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+
+    // Physics
+    function calculateForces() {
+        for (let b of bodies) { b.ax = 0; b.ay = 0; b.az = 0; }
+
+        for (let i = 0; i < bodies.length; i++) {
+            for (let j = i + 1; j < bodies.length; j++) {
+                let b1 = bodies[i];
+                let b2 = bodies[j];
+
+                let dx = b2.x - b1.x;
+                let dy = b2.y - b1.y;
+                let dz = b2.z - b1.z;
+                
+                let distSq = dx*dx + dy*dy + dz*dz;
+                let dist = Math.sqrt(distSq);
+                
+                let force = (G * b1.mass * b2.mass) / (distSq + 2.0);
+
+                let fx = force * (dx / dist);
+                let fy = force * (dy / dist);
+                let fz = force * (dz / dist);
+
+                b1.ax += fx / b1.mass;
+                b1.ay += fy / b1.mass;
+                b1.az += fz / b1.mass;
+                
+                b2.ax -= fx / b2.mass;
+                b2.ay -= fy / b2.mass;
+                b2.az -= fz / b2.mass;
+            }
+        }
+    }
+
+    function integrate(dt) {
+        const timeStep = dt * simSpeed;
+        if (timeStep <= 0) return;
+
+        for (let b of bodies) {
+            b.vx += b.ax * timeStep * 0.5;
+            b.vy += b.ay * timeStep * 0.5;
+            b.vz += b.az * timeStep * 0.5;
+            b.x += b.vx * timeStep;
+            b.y += b.vy * timeStep;
+            b.z += b.vz * timeStep;
+            b.updateHistory();
+        }
+        calculateForces();
+        for (let b of bodies) {
+            b.vx += b.ax * timeStep * 0.5;
+            b.vy += b.ay * timeStep * 0.5;
+            b.vz += b.az * timeStep * 0.5;
+        }
+    }
+
+    // Interaction
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    canvas.addEventListener('mousedown', e => {
+        isDragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+    });
+
+    window.addEventListener('mouseup', () => isDragging = false);
+
+    window.addEventListener('mousemove', e => {
+        if (!isDragging) return;
+        
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        
+        if (e.shiftKey) {
+            // Rotate
+            camLon += dx * 0.01;
+            camLat += dy * 0.01;
+            camLat = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, camLat));
+        } else {
+            // Pan
+            panX += dx;
+            panY += dy;
+        }
+
+        lastX = e.clientX;
+        lastY = e.clientY;
+    });
+    
+    canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        camZoom += e.deltaY * 0.5;
+        camZoom = Math.max(50, Math.min(3000, camZoom));
+    }, {passive: false});
+
+    // --- State Management ---
+
+    function loadFigure8Values() {
+const scalePos = 100.0;
+        const scaleVel = 0.1;
+
+        const x1 = 0.97000436;
+        const y1 = -0.24308753;
+        const vx3 = 0.93247286;
+        const vy3 = 0.86473146;
+        const vx1 = -vx3 / 2;
+        const vy1 = -vy3 / 2;
+
+        // Important: Mass MUST be 1.0 for these vectors to work with G=1
+        
+        // Body 1 (Red)
+        setInputValue('m1', 1.0);
+        setInputValue('p1x', x1 * scalePos); 
+        setInputValue('p1y', y1 * scalePos); 
+        setInputValue('p1z', 0);
+        setInputValue('v1x', vx1 * scaleVel); 
+        setInputValue('v1y', vy1 * scaleVel); 
+        setInputValue('v1z', 0);
+
+        // Body 2 (Blue)
+        setInputValue('m2', 1.0);
+        setInputValue('p2x', -x1 * scalePos); 
+        setInputValue('p2y', -y1 * scalePos); 
+        setInputValue('p2z', 0);
+        setInputValue('v2x', vx1 * scaleVel); 
+        setInputValue('v2y', vy1 * scaleVel); 
+        setInputValue('v2z', 0);
+
+        // Body 3 (Green)
+        setInputValue('m3', 1.0);
+        setInputValue('p3x', 0); 
+        setInputValue('p3y', 0); 
+        setInputValue('p3z', 0);
+        setInputValue('v3x', vx3 * scaleVel); 
+        setInputValue('v3y', vy3 * scaleVel); 
+        setInputValue('v3z', 0);
+    }
+
+    function applySettings() {
+        bodies = [];
+        ctx.clearRect(0,0,width,height);
+        
+        // Colors
+        const cols = ['rgb(255, 80, 80)', 'rgb(80, 200, 255)', 'rgb(100, 255, 100)'];
+        
+        for(let i=1; i<=3; i++) {
+            bodies.push(new Body(
+                getInputValue(`p${i}x`), getInputValue(`p${i}y`), getInputValue(`p${i}z`),
+                getInputValue(`v${i}x`), getInputValue(`v${i}y`), getInputValue(`v${i}z`),
+                getInputValue(`m${i}`),
+                cols[i-1]
+            ));
+        }
+        calculateForces();
+    }
+
+    function setRandomChaos() {
+        const scale = 150;
+        const vScale = 0.5;
+        
+        for(let i=1; i<=3; i++) {
+            setInputValue(`m${i}`, 10 + Math.random() * 20);
+            setInputValue(`p${i}x`, (Math.random()-0.5)*2*scale);
+            setInputValue(`p${i}y`, (Math.random()-0.5)*2*scale);
+            setInputValue(`p${i}z`, (Math.random()-0.5)*2*scale);
+            
+            setInputValue(`v${i}x`, (Math.random()-0.5)*vScale);
+            setInputValue(`v${i}y`, (Math.random()-0.5)*vScale);
+            setInputValue(`v${i}z`, (Math.random()-0.5)*vScale);
+        }
+        applySettings();
+    }
+
+    // --- Main Loop ---
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        cx = width / 2;
+        cy = height / 2;
+        if(stars.length === 0) { for(let i=0; i<400; i++) stars.push(new Star()); }
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function animate() {
+        ctx.fillStyle = '#050505'; 
+        ctx.fillRect(0, 0, width, height);
+
+        const steps = 4;
+        const dt = 0.5 / steps;
+        for(let i=0; i<steps; i++) integrate(dt);
+
+        stars.forEach(s => s.draw());
+
+        // Sort by approximate depth
+        bodies.sort((a, b) => {
+             // Re-calc depth for sorting
+             let az = a.x * Math.sin(camLon) + a.z * Math.cos(camLon);
+             let az2 = a.y * Math.sin(camLat) + az * Math.cos(camLat);
+             let bz = b.x * Math.sin(camLon) + b.z * Math.cos(camLon);
+             let bz2 = b.y * Math.sin(camLat) + bz * Math.cos(camLat);
+             return bz2 - az2;
+        });
+
+        bodies.forEach(b => b.draw());
+        requestAnimationFrame(animate);
+    }
+
+    // Init
+    loadFigure8Values(); // Load defaults into inputs
+    applySettings();     // Start simulation with defaults
+    animate();
+
+</script>
+</body>
+</html>
